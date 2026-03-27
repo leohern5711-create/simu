@@ -1,0 +1,447 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Simulación de Tanque de Agua — Ecuaciones Diferenciales</title>
+<link href="https://fonts.googleapis.com/css2?family=Crimson+Pro:ital,wght@0,400;0,600;1,400&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<style>
+:root {
+  --ink: #1a1a2e;
+  --paper: #faf8f3;
+  --paper2: #f2efe6;
+  --ruled: #e8e2d4;
+  --accent: #c0392b;
+  --blue: #1a5276;
+  --green: #1e6b45;
+  --orange: #d35400;
+  --muted: #7f8c8d;
+  --eq-bg: #eef3f8;
+}
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+  background: var(--paper);
+  color: var(--ink);
+  font-family: 'Crimson Pro', Georgia, serif;
+  font-size: 15px;
+  line-height: 1.6;
+}
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  background-image: repeating-linear-gradient(
+    transparent, transparent 27px, var(--ruled) 27px, var(--ruled) 28px
+  );
+  pointer-events: none;
+  z-index: 0;
+  opacity: 0.45;
+}
+body::after {
+  content: '';
+  position: fixed;
+  left: 56px; top: 0; bottom: 0;
+  width: 1.5px;
+  background: rgba(192,57,43,0.25);
+  z-index: 0;
+}
+
+.page { position: relative; z-index: 1; max-width: 980px; margin: 0 auto; padding: 1.8rem 2rem 2.5rem 4.5rem; }
+
+.sheet-header {
+  border-bottom: 2px solid var(--ink);
+  padding-bottom: .5rem;
+  margin-bottom: 1.2rem;
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  flex-wrap: wrap;
+  gap: .5rem;
+}
+.sheet-header h1 { font-size: 1.55rem; font-weight: 600; letter-spacing: -.01em; line-height: 1.2; }
+.sheet-header h1 em { font-style: italic; color: var(--accent); }
+.meta { font-family: 'JetBrains Mono', monospace; font-size: 10px; color: var(--muted); text-align: right; line-height: 1.8; }
+
+.autorun-bar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 1rem;
+}
+.autorun-badge {
+  display: inline-flex; align-items: center; gap: 6px;
+  background: var(--green); color: #fff;
+  font-family: 'JetBrains Mono', monospace; font-size: 10px;
+  padding: 4px 12px; border-radius: 100px; letter-spacing: .08em;
+}
+.pulse { width: 7px; height: 7px; border-radius: 50%; background: #fff; animation: pulse 1s infinite; }
+@keyframes pulse { 0%,100%{opacity:1;transform:scale(1)} 50%{opacity:.4;transform:scale(.7)} }
+.speed-row { display: flex; align-items: center; gap: 8px; font-family: 'JetBrains Mono', monospace; font-size: 11px; color: var(--muted); }
+input[type=range] { -webkit-appearance:none; height:3px; background:var(--ruled); border-radius:2px; outline:none; width:100px; }
+input[type=range]::-webkit-slider-thumb { -webkit-appearance:none; width:13px; height:13px; border-radius:50%; background:var(--accent); cursor:pointer; }
+#speed-val { color: var(--accent); font-weight: 700; min-width: 28px; }
+
+.prog-bar-bg { height: 5px; background: var(--ruled); border-radius: 3px; overflow: hidden; margin-bottom: 3px; }
+.prog-bar-fill { height: 100%; background: linear-gradient(90deg, var(--green), var(--blue)); border-radius: 3px; width: 0%; transition: width .08s linear; }
+.prog-meta { display: flex; justify-content: space-between; font-family: 'JetBrains Mono', monospace; font-size: 10px; color: var(--muted); }
+
+.metrics-strip { display: grid; grid-template-columns: repeat(4,1fr); gap: 8px; margin: .8rem 0; }
+.metric-pill { background: var(--paper2); border: 1px solid var(--ruled); border-radius: 6px; padding: .5rem .65rem; text-align: center; }
+.ml { font-size: 10px; color: var(--muted); font-family: 'JetBrains Mono', monospace; letter-spacing:.04em; display:block; }
+.mv { font-family: 'JetBrains Mono', monospace; font-size: 18px; font-weight: 700; display: block; margin: 2px 0; line-height: 1; }
+.mu { font-size: 9px; color: var(--muted); font-family: 'JetBrains Mono', monospace; display:block; }
+.mv-t { color: var(--accent); } .mv-h { color: var(--green); } .mv-v { color: var(--orange); } .mv-p { color: var(--blue); }
+
+.two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; align-items: start; }
+
+.section-label {
+  font-family: 'JetBrains Mono', monospace; font-size: 10px; font-weight: 700;
+  letter-spacing: .12em; text-transform: uppercase; color: var(--accent);
+  margin: 1.2rem 0 .4rem;
+  display: flex; align-items: center; gap: 8px;
+}
+.section-label::after { content:''; flex:1; height:1px; background:var(--ruled); }
+
+.eq-block {
+  background: var(--eq-bg); border-left: 3px solid var(--blue);
+  border-radius: 0 5px 5px 0; padding: .6rem .9rem; margin: .4rem 0;
+  font-family: 'JetBrains Mono', monospace; font-size: 12.5px; color: var(--blue); line-height: 1.9;
+}
+.eq-block .eq-title { font-size: 10px; color: var(--muted); display:block; margin-bottom:3px; font-family:'Crimson Pro',serif; font-style:italic; }
+.eq-block .hi { color: var(--accent); font-weight: 700; }
+.eq-block .res { color: var(--green); font-weight: 700; }
+
+.steps ol { list-style: none; counter-reset: step; padding: 0; }
+.steps ol li {
+  counter-increment: step; padding: .25rem 0 .25rem 2rem;
+  position: relative; font-size: 13.5px; border-bottom: 1px dotted var(--ruled);
+}
+.steps ol li::before { content:counter(step)'.'; position:absolute; left:0; font-family:'JetBrains Mono',monospace; font-size:10px; color:var(--accent); font-weight:700; top:.3rem; }
+.steps ol li code { font-family:'JetBrains Mono',monospace; font-size:11.5px; background:var(--paper2); padding:1px 4px; border-radius:3px; color:var(--blue); }
+
+.verify-box { border: 1.5px solid var(--green); border-radius: 6px; padding: .65rem .9rem; background: rgba(30,107,69,0.04); font-size: 13px; margin-top: .5rem; }
+.vt { font-family:'JetBrains Mono',monospace; font-size:10px; font-weight:700; color:var(--green); letter-spacing:.1em; text-transform:uppercase; display:block; margin-bottom:5px; }
+.verify-box table { width:100%; border-collapse:collapse; font-size:12.5px; }
+.verify-box td { padding: 2px 4px; }
+.verify-box td:last-child { font-family:'JetBrains Mono',monospace; font-size:11.5px; text-align:right; color:var(--blue); }
+.check { color: var(--green); font-weight:700; }
+
+.tank-panel { display:flex; flex-direction:column; align-items:center; gap:.6rem; }
+#tank-svg { width:100%; max-width:230px; }
+
+.chart-wrap { background:var(--paper2); border:1px solid var(--ruled); border-radius:6px; padding:.65rem .75rem; margin:.4rem 0; width:100%; }
+.ct { font-size:10px; color:var(--muted); font-family:'JetBrains Mono',monospace; margin-bottom:5px; }
+
+@media(max-width:640px){
+  .two-col{grid-template-columns:1fr;}
+  .metrics-strip{grid-template-columns:repeat(2,1fr);}
+  .page{padding-left:1.5rem;}
+}
+</style>
+</head>
+<body>
+<div class="page">
+
+  <div class="sheet-header">
+    <div>
+      <h1>Simulación de <em>Tanque de Agua</em></h1>
+      <div style="font-size:13px;color:var(--muted);margin-top:2px;">Vaciado cilíndrico &nbsp;·&nbsp; Ley de Torricelli &nbsp;·&nbsp; Separación de variables</div>
+    </div>
+    <div class="meta">
+      Ecuaciones Diferenciales por Eduardo Hernández Salinas<br>
+      R=0.41 m &nbsp;·&nbsp; r=0.016 m &nbsp;·&nbsp; h₀=1 m<br>
+      <span style="color:var(--accent);">T<sub>vaciado</sub> = 4 min 56.49 s</span>
+    </div>
+  </div>
+
+  <div class="autorun-bar">
+    <div class="autorun-badge"><div class="pulse"></div>CORRIENDO AUTOMÁTICAMENTE</div>
+    <div class="speed-row">
+      velocidad de simulación
+      <input type="range" id="speed-range" min="1" max="30" value="12" step="1">
+      <span id="speed-val">12×</span>
+    </div>
+  </div>
+
+  <div class="prog-bar-bg"><div class="prog-bar-fill" id="prog-fill"></div></div>
+  <div class="prog-meta"><span id="prog-label">Vaciado: 0.0%</span><span id="prog-time">0:00.00 / 4:56.49</span></div>
+
+  <div class="metrics-strip">
+    <div class="metric-pill">
+      <span class="ml">TIEMPO</span>
+      <span class="mv mv-t" id="c-time">0:00.00</span>
+      <span class="mu">mm:ss</span>
+    </div>
+    <div class="metric-pill">
+      <span class="ml">ALTURA h(t)</span>
+      <span class="mv mv-h" id="c-h">1.000</span>
+      <span class="mu">metros</span>
+    </div>
+    <div class="metric-pill">
+      <span class="ml">VELOCIDAD v</span>
+      <span class="mv mv-v" id="c-v">4.429</span>
+      <span class="mu">m/s</span>
+    </div>
+    <div class="metric-pill">
+      <span class="ml">PRESIÓN fondo</span>
+      <span class="mv mv-p" id="c-p">9790</span>
+      <span class="mu">Pa</span>
+    </div>
+  </div>
+
+  <div class="two-col">
+
+    <!-- LEFT: Modelo -->
+    <div>
+      <div class="section-label">1 · Planteamiento de la EDO</div>
+
+      <div class="eq-block">
+        <span class="eq-title">Balance de volumen (conservación de masa):</span>
+        A · dh/dt = <span class="hi">−a · v(t)</span>
+      </div>
+      <div class="eq-block">
+        <span class="eq-title">Ley de Torricelli (Bernoulli reducido):</span>
+        v(t) = <span class="hi">√(2g·h)</span>
+      </div>
+      <div class="eq-block">
+        <span class="eq-title">EDO resultante (separable de primer orden):</span>
+        <span class="hi">dh/dt = −(a/A) · √(2g·h)</span><br>
+        <span style="color:var(--muted);font-size:11px;">→ &nbsp; h<sup>−½</sup> dh = −k dt &nbsp;&nbsp;  k = (a/A)√(2g)</span>
+      </div>
+
+      <div class="section-label">2 · Solución analítica</div>
+      <div class="steps">
+        <ol>
+          <li>Separar variables: <code>h^(−½) dh = −k dt</code></li>
+          <li>Integrar: <code>2√h = −kt + C</code></li>
+          <li>C.I. h(0)=h₀=1: <code>C = 2√1 = 2</code></li>
+          <li>Solución general: <code>h(t) = (1 − kt/2)²</code></li>
+          <li>Vaciado h=0: <code>T = 2/k = 296.49 s</code></li>
+        </ol>
+      </div>
+
+      <div class="eq-block" style="border-color:var(--green);">
+        <span class="eq-title">Solución implementada en la simulación:</span>
+        <span class="res">h(t) = ( √h₀ − k·t/2 )²</span><br>
+        <span style="color:var(--muted);font-size:11px;">k = 2√h₀/T = 2/296.49 = 0.006745 s⁻¹</span>
+      </div>
+
+      <div class="section-label">3 · Verificación</div>
+      <div class="verify-box">
+        <span class="vt">✓ Comprobación de valores clave</span>
+        <table>
+          <tr><td>h(0)</td><td><span class="check">✓</span> 1.000 m</td></tr>
+          <tr><td>v(0) = √(2·9.81·1)</td><td><span class="check">✓</span> 4.429 m/s</td></tr>
+          <tr><td>P(0) = 998·9.81·1</td><td><span class="check">✓</span> 9 790 Pa</td></tr>
+          <tr><td>A/a = (R/r)²</td><td><span class="check">✓</span> 657.0</td></tr>
+          <tr><td>T vaciado total</td><td><span class="check">✓</span> 4:56.49</td></tr>
+          <tr><td>h(T)</td><td><span class="check">✓</span> ≈ 0.000 m</td></tr>
+        </table>
+      </div>
+
+      <div style="margin-top:.9rem;">
+        <div class="section-label">4 · Gráficas h(t) y v(t)</div>
+        <div class="chart-wrap">
+          <div class="ct">● h(t) — altura del agua (m)</div>
+          <div style="position:relative;height:100px;"><canvas id="ch-chart"></canvas></div>
+        </div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+          <div class="chart-wrap">
+            <div class="ct">● v(t) — m/s</div>
+            <div style="position:relative;height:75px;"><canvas id="cv-chart"></canvas></div>
+          </div>
+          <div class="chart-wrap">
+            <div class="ct">● P(t) — Pa</div>
+            <div style="position:relative;height:75px;"><canvas id="cp-chart"></canvas></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- RIGHT: Tank animation -->
+    <div>
+      <div class="section-label">5 · Animación del vaciado</div>
+      <div class="tank-panel">
+        <svg id="tank-svg" viewBox="0 0 200 270" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <linearGradient id="sg" x1="0" y1="0" x2="1" y2="0">
+              <stop offset="0%" stop-color="#b0bec5"/>
+              <stop offset="35%" stop-color="#dce6ec"/>
+              <stop offset="65%" stop-color="#dce6ec"/>
+              <stop offset="100%" stop-color="#90a4ae"/>
+            </linearGradient>
+          </defs>
+
+          <!-- Body -->
+          <rect x="22" y="15" width="156" height="192" rx="6" fill="url(#sg)" stroke="#78909c" stroke-width="1.5"/>
+
+          <!-- Water -->
+          <rect id="wr" x="24" y="18" width="152" height="187" rx="4" fill="#5dade2" opacity="0.55"/>
+          <rect id="ws" x="24" y="18" width="152" height="5" rx="2" fill="#2471a3" opacity="0.75"/>
+
+          <!-- R arrow -->
+          <line x1="100" y1="7" x2="178" y2="7" stroke="#c0392b" stroke-width=".8" stroke-dasharray="3,2"/>
+          <polygon points="100,7 107,4 107,10" fill="#c0392b"/>
+          <polygon points="178,7 171,4 171,10" fill="#c0392b"/>
+          <text x="139" y="5.5" font-family="JetBrains Mono,monospace" font-size="8" fill="#c0392b" text-anchor="middle">R = 41 cm</text>
+
+          <!-- h arrow -->
+          <line x1="11" y1="18" x2="11" y2="207" stroke="#1e6b45" stroke-width=".9"/>
+          <polygon points="11,16 8,23 14,23" fill="#1e6b45"/>
+          <polygon points="11,209 8,202 14,202" fill="#1e6b45"/>
+          <text id="h-lbl" x="6" y="112" font-family="JetBrains Mono,monospace" font-size="8" fill="#1e6b45" text-anchor="middle" transform="rotate(-90,6,112)">h = 1.000 m</text>
+
+          <!-- Base -->
+          <rect x="17" y="207" width="166" height="7" rx="2" fill="#78909c"/>
+
+          <!-- Nozzle -->
+          <rect x="87" y="214" width="26" height="11" rx="3" fill="#546e7a" stroke="#78909c" stroke-width=".8"/>
+          <text x="120" y="222" font-family="JetBrains Mono,monospace" font-size="7.5" fill="#78909c">r = 1.6 cm</text>
+
+          <!-- Legs -->
+          <rect x="30" y="214" width="10" height="44" rx="2" fill="#b0bec5"/>
+          <rect x="160" y="214" width="10" height="44" rx="2" fill="#b0bec5"/>
+          <rect x="78" y="214" width="10" height="44" rx="2" fill="#b0bec5"/>
+          <rect x="112" y="214" width="10" height="44" rx="2" fill="#b0bec5"/>
+
+          <!-- Jet -->
+          <g id="jet">
+            <line x1="96" y1="225" x2="93" y2="251" stroke="#2471a3" stroke-width="2.5" stroke-linecap="round"/>
+            <line x1="100" y1="225" x2="100" y2="256" stroke="#5dade2" stroke-width="2" stroke-linecap="round"/>
+            <line x1="104" y1="225" x2="107" y2="251" stroke="#2471a3" stroke-width="2.5" stroke-linecap="round"/>
+            <line x1="97" y1="232" x2="93" y2="265" stroke="#85c1e9" stroke-width="1.2" stroke-linecap="round" opacity="0.65"/>
+            <line x1="103" y1="232" x2="107" y2="265" stroke="#85c1e9" stroke-width="1.2" stroke-linecap="round" opacity="0.65"/>
+          </g>
+
+          <!-- v label -->
+          <defs>
+            <marker id="ar" markerWidth="6" markerHeight="6" refX="3" refY="3" orient="auto">
+              <path d="M0,0 L6,3 L0,6 Z" fill="#d35400"/>
+            </marker>
+          </defs>
+          <line id="varrow" x1="100" y1="238" x2="100" y2="258" stroke="#d35400" stroke-width="1.5" marker-end="url(#ar)"/>
+          <text id="vlbl" x="111" y="252" font-family="JetBrains Mono,monospace" font-size="8.5" fill="#d35400">v=4.43 m/s</text>
+        </svg>
+
+        <!-- Full h(t) chart, larger, on the right panel -->
+        <div style="width:100%;">
+          <div class="section-label" style="margin-top:.4rem;">6 · Vaciado acumulado</div>
+          <div class="chart-wrap">
+            <div class="ct">● % vaciado en función del tiempo</div>
+            <div style="position:relative;height:120px;"><canvas id="cprog-chart"></canvas></div>
+          </div>
+        </div>
+
+        <!-- Equation reminder on the tank -->
+        <div style="width:100%;background:var(--eq-bg);border-left:3px solid var(--orange);border-radius:0 5px 5px 0;padding:.55rem .8rem;font-family:'JetBrains Mono',monospace;font-size:11.5px;color:var(--orange);line-height:1.9;">
+          <span style="font-family:'Crimson Pro',serif;font-style:italic;font-size:10px;color:var(--muted);display:block;margin-bottom:2px;">ED que rige la simulación:</span>
+          dh/dt = −(a/A)·√(2g·h)<br>
+          <span style="color:var(--green);">h(t) = (1 − 0.006745·t/2)²</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</div>
+<script>
+const H=1.0, g=9.81, rho=998;
+const Ttot=4*60+56.49;
+const k=(2*Math.sqrt(H))/Ttot;
+
+function hat(t){const v=Math.sqrt(H)-(k/2)*t;return Math.max(0,v*v);}
+function vat(h){return Math.sqrt(2*g*h);}
+function pat(h){return rho*g*h;}
+
+const N=120;
+const tArr=Array.from({length:N+1},(_,i)=>i*Ttot/N);
+const hd=tArr.map(hat), vd=hd.map(vat), pd=hd.map(pat);
+const progd=hd.map(h=>(1-h/H)*100);
+const tl=tArr.map(t=>(t/60).toFixed(1));
+
+function mkChart(id,data,color,unit,ymax){
+  return new Chart(document.getElementById(id),{
+    type:'line',
+    data:{labels:tl,datasets:[
+      {data,borderColor:color,borderWidth:1.5,pointRadius:0,fill:true,backgroundColor:color+'18',tension:0.35},
+      {data:[],borderColor:'#c0392b',borderWidth:0,pointRadius:5,pointBackgroundColor:'#c0392b',fill:false}
+    ]},
+    options:{responsive:true,maintainAspectRatio:false,animation:false,
+      plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>c.parsed.y.toFixed(2)+' '+unit}}},
+      scales:{
+        x:{ticks:{maxTicksLimit:4,font:{size:8},color:'#aaa'},grid:{color:'rgba(0,0,0,0.05)'},border:{color:'rgba(0,0,0,0.1)'}},
+        y:{max:ymax,ticks:{maxTicksLimit:4,font:{size:8},color:'#aaa'},grid:{color:'rgba(0,0,0,0.05)'},border:{color:'rgba(0,0,0,0.1)'}}
+      }}
+  });
+}
+
+const chC=mkChart('ch-chart',hd,'#1a5276','m',1.1);
+const cvC=mkChart('cv-chart',vd,'#d35400','m/s',5);
+const cpC=mkChart('cp-chart',pd,'#7f77dd','Pa',11000);
+const cprogC=mkChart('cprog-chart',progd,'#1e6b45','%',105);
+
+function setDot(chart,idx){
+  const d=chart.data.datasets[0].data;
+  const a=new Array(d.length).fill(null);
+  a[idx]=d[idx];
+  chart.data.datasets[1].data=a;
+  chart.update('none');
+}
+
+function fmt(s){
+  const m=Math.floor(s/60),sec=s%60;
+  return m+':'+sec.toFixed(2).padStart(5,'0');
+}
+
+function updateUI(t){
+  const h=hat(t), v=vat(h), p=pat(h), pct=(1-h/H)*100;
+  document.getElementById('c-time').textContent=fmt(Math.min(t,Ttot));
+  document.getElementById('c-h').textContent=h.toFixed(3);
+  document.getElementById('c-v').textContent=v.toFixed(3);
+  document.getElementById('c-p').textContent=Math.round(p);
+  document.getElementById('prog-fill').style.width=pct.toFixed(1)+'%';
+  document.getElementById('prog-label').textContent='Vaciado: '+pct.toFixed(1)+'%';
+  document.getElementById('prog-time').textContent=fmt(Math.min(t,Ttot))+' / 4:56.49';
+
+  const wH=Math.max(0,h/H*187);
+  const wr=document.getElementById('wr'), ws=document.getElementById('ws');
+  wr.setAttribute('y',(205-wH).toFixed(1)); wr.setAttribute('height',wH.toFixed(1));
+  ws.setAttribute('y',(205-wH).toFixed(1));
+
+  document.getElementById('h-lbl').textContent='h='+h.toFixed(3)+' m';
+  document.getElementById('vlbl').textContent='v='+v.toFixed(2)+' m/s';
+
+  const jo=h<0.001?0:Math.min(1,v/4.43);
+  document.getElementById('jet').setAttribute('opacity',jo.toFixed(2));
+  document.getElementById('varrow').setAttribute('opacity',jo.toFixed(2));
+  document.getElementById('vlbl').setAttribute('opacity',jo.toFixed(2));
+
+  const idx=Math.min(N,Math.round(t/Ttot*N));
+  [chC,cvC,cpC,cprogC].forEach(c=>setDot(c,idx));
+}
+
+// AUTO-START immediately
+let simT=0,lastTs=null;
+const sr=document.getElementById('speed-range');
+document.getElementById('speed-val').textContent=sr.value+'×';
+sr.oninput=()=>{ document.getElementById('speed-val').textContent=sr.value+'×'; };
+
+function step(ts){
+  if(!lastTs) lastTs=ts;
+  const dt=(ts-lastTs)/1000*parseFloat(sr.value);
+  lastTs=ts;
+  simT=Math.min(simT+dt,Ttot);
+  updateUI(simT);
+  if(simT<Ttot) requestAnimationFrame(step);
+  else {
+    document.querySelector('.autorun-badge').style.background='#c0392b';
+    document.querySelector('.autorun-badge').innerHTML='<span style="font-size:12px;">■</span> VACIADO COMPLETO';
+  }
+}
+
+window.addEventListener('load',()=>{ updateUI(0); requestAnimationFrame(step); });
+</script>
+</body>
+</html>
